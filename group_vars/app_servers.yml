@@ -1,0 +1,19 @@
+---
+nginx_document_root: /usr/share/nginx/html
+nginx_access_log_path: /var/log/nginx/access.log
+nginx_error_log_path: /var/log/nginx/error.log
+
+nginx_yum_repo_enabled: false
+nginx_remove_default_vhost: true
+nginx_vhosts:
+  - listen: "80"
+    server_name: "{{ inventory_hostname }}"
+    root: "{{ nginx_document_root }}"
+    index: "index.html index.htm"
+    access_log: "{{ nginx_access_log_path }}"
+    error_log: "{{ nginx_error_log_path }}"
+    filename: "default.conf"
+    extra_parameters: |
+      location / {
+        try_files $uri $uri/ =404;
+      }

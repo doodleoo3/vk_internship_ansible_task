@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ inventory_hostname }}</title>
+</head>
+<body>
+  <h1>Welcome</h1>
+  <p>This server is managed by Ansible.</p>
+
+  <footer>
+    <hr>
+    <p>hostname: {{ ansible_hostname }}</p>
+    <p>ip: {{ ansible_default_ipv4.address }}</p>
+  </footer>
+</body>
+</html>

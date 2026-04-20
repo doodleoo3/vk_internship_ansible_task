@@ -1,0 +1,22 @@
+---
+profile: production
+
+exclude_paths:
+  - .cache/
+  - collections/
+  - roles/
+  - .venv/
+  - .github/
+
+use_default_rules: true
+parseable: true
+offline: false
+verbosity: 1
+
+skip_list:
+  - yaml[line-length]
+
+warn_list:
+  - experimental
+  - fqcn[keyword]
+  - risky-shell-pipe

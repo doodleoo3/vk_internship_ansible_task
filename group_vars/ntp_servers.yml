@@ -1,0 +1,9 @@
+---
+ntp_enabled: true
+ntp_manage_config: true
+ntp_timezone: Europe/Moscow
+ntp_area: "ru"
+ntp_restrict:
+  - "127.0.0.1"
+  - "::1"
+  - "192.168.56.0/24"

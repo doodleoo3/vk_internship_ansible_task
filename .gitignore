@@ -1,0 +1,11 @@
+*.retry
+.cache/
+collections/ansible_collections/
+roles/*
+!roles/.gitkeep
+.vault_pass
+*.log
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

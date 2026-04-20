@@ -1,0 +1,128 @@
+---
+- name: Preflight
+  hosts: all
+  gather_facts: true
+  tags: [always, preflight]
+  tasks:
+    - name: Assert the target is a RHEL-like distribution
+      ansible.builtin.assert:
+        that:
+          - ansible_os_family == 'RedHat'
+          - ansible_distribution_major_version | int >= 8
+        fail_msg: >-
+          This playbook targets RHEL-like systems (RHEL/Rocky/AlmaLinux 8+).
+          Detected: {{ ansible_distribution }} {{ ansible_distribution_version }}.
+        success_msg: "{{ ansible_distribution }} {{ ansible_distribution_version }} OK"
+
+- name: Configure NTP servers with chrony
+  hosts: ntp_servers
+  gather_facts: true
+  roles:
+    - role: geerlingguy.ntp
+      tags: [chrony, ntp]
+  post_tasks:
+    - name: Collect chronyc tracking output
+      ansible.builtin.command: chronyc -n tracking
+      register: _chrony_tracking
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [chrony, ntp, validate]
+
+    - name: Chrony synchronization summary
+      ansible.builtin.debug:
+        msg:
+          - "service      : chronyd"
+          - "tracking     : {{ (_chrony_tracking.stdout_lines | default([]))[0] | default('not collected', true) }}"
+          - "config file  : /etc/chrony.conf"
+      tags: [chrony, ntp, validate]
+
+- name: Configure application servers with nginx
+  hosts: app_servers
+  gather_facts: true
+  roles:
+    - role: geerlingguy.nginx
+      tags: [nginx, app]
+  post_tasks:
+    - name: Render index.html from Jinja2 template
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: "{{ nginx_document_root }}/index.html"
+        owner: root
+        group: root
+        mode: "0644"
+      tags: [nginx, app, content]
+
+    - name: Flush pending handlers before collecting the summary
+      ansible.builtin.meta: flush_handlers
+      tags: [nginx, app, summary]
+
+    - name: Gather installed nginx version
+      ansible.builtin.command: nginx -v
+      register: _nginx_version_raw
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [nginx, app, summary]
+
+    - name: End-of-play summary — nginx version and log paths
+      ansible.builtin.debug:
+        msg:
+          - "nginx version : {{ ((_nginx_version_raw.stderr | default('')) ~ (_nginx_version_raw.stdout | default(''))) | trim | default('unknown', true) }}"
+          - "access_log    : {{ nginx_access_log_path }}"
+          - "error_log     : {{ nginx_error_log_path }}"
+          - "document_root : {{ nginx_document_root }}"
+          - "server_name   : {{ inventory_hostname }}"
+          - "listen_port   : 80"
+      tags: [nginx, app, summary]
+
+- name: Configure database servers with postgresql
+  hosts: db_servers
+  gather_facts: true
+  pre_tasks:
+    - name: Disable built-in AppStream postgresql module
+      ansible.builtin.command: dnf -y module disable postgresql
+      args:
+        creates: /etc/dnf/modules.d/postgresql.module.disabled
+      when: not ansible_check_mode
+      tags: [postgresql, db, repo]
+
+    - name: Install PGDG repository RPM
+      ansible.builtin.dnf:
+        name: "{{ postgresql_pgdg_repo_rpm }}"
+        state: present
+        disable_gpg_check: true
+      tags: [postgresql, db, repo]
+  roles:
+    - role: geerlingguy.postgresql
+      tags: [postgresql, db]
+  post_tasks:
+    - name: Query installed psql version
+      ansible.builtin.command: "{{ postgresql_bin_path }}/psql -V"
+      register: _pg_psql_version
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [postgresql, db, validate]
+
+    - name: Confirm server accepts the 127.0.0.1/32 md5 ACL
+      ansible.builtin.command: >-
+        {{ postgresql_bin_path }}/psql -U postgres -h 127.0.0.1 -d postgres -tAc "SELECT 1"
+      register: _pg_acl_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      environment:
+        PGPASSWORD: ""
+      when: not ansible_check_mode
+      tags: [postgresql, db, validate]
+
+    - name: PostgreSQL install summary
+      ansible.builtin.debug:
+        msg:
+          - "psql version    : {{ _pg_psql_version.stdout | default('unknown') | trim }}"
+          - "service         : {{ postgresql_daemon }}"
+          - "data directory  : {{ postgresql_data_dir }}"
+          - "hba file        : {{ postgresql_config_path }}/pg_hba.conf"
+          - "acl probe rc    : {{ _pg_acl_probe.rc | default('skipped') }}"
+      tags: [postgresql, db, validate]

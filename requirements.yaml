@@ -1,0 +1,16 @@
+---
+collections:
+  - name: ansible.posix
+    version: ">=1.5.4"
+  - name: community.general
+    version: ">=9.0.0,<11.0.0"
+  - name: community.postgresql
+    version: ">=3.4.0"
+
+roles:
+  - name: geerlingguy.ntp
+    version: "3.0.0"
+  - name: geerlingguy.nginx
+    version: "3.3.0"
+  - name: geerlingguy.postgresql
+    version: "4.0.4"
